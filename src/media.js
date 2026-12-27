@@ -1,4 +1,5 @@
 import {
+  cleanup,
   calc,
   add,
   el,
@@ -42,7 +43,12 @@ async function preview(bytes, name = 'documento', original) {
     image.replaceChildren(await raster(doc, page, 1))
     info.textContent = 'Página ' + page + ' de ' + doc.numPages
   }
-  await draw(1)
+  try {
+    await draw(1)
+  } finally {
+    if (doc.numPages === 1) await doc.loadingTask.destroy()
+    else cleanup.add(() => doc.loadingTask.destroy())
+  }
   root.append(
     sub(original ? sizes(original, bytes.length) : kb(bytes.length)),
     image,
@@ -139,7 +145,7 @@ for (const [id, title, desc, spec] of [
             }
           }
         } finally {
-          await doc.destroy()
+          await doc.loadingTask.destroy()
         }
         if (id === 'pdf-text') {
           const value = lines.join('\n')

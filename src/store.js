@@ -10,6 +10,7 @@ export async function api(module = '', body, method = body ? 'POST' : 'GET') {
     body: JSON.stringify(body),
     headers: { 'Content-Type': 'application/json' },
     cache: 'no-store',
+    signal: AbortSignal.timeout(!body && !module ? 6500 : 18000),
   })
   const result = await response.json()
   if (!response.ok) throw Object.assign(Error(result.error), { status: response.status })
@@ -17,9 +18,13 @@ export async function api(module = '', body, method = body ? 'POST' : 'GET') {
 }
 let key,
   chain = Promise.resolve()
-const namespace = () => (session.owner ? 'owner/' : 'visitor/')
+let ownerSpace
+const namespace = () => (session.owner ? ownerSpace : 'visitor/')
+const revisions = new Map()
+let noteTimer
+
 const serial = (fn) => {
-  const task = chain.then(fn)
+  const task = chain.then(() => (navigator.locks ? navigator.locks.request('maylab-idb', fn) : fn()))
   chain = task.catch(() => {})
   return task
 }
@@ -60,12 +65,15 @@ async function sync(m, r) {
   pending.add(m)
   try {
     const { version } = await api(m, { version: r.version, data: r.data }, 'PUT')
-    await persist(m, { version, data: r.data })
+    await persist(m, { version, data: r.data, revision: r.revision })
     pending.delete(m)
     conflicts.delete(m)
   } catch (e) {
     if (e.status === 409) conflicts.add(m)
-    if (e.status === 401) status('Sesión caducada')
+    if (e.status === 401) {
+      status('Sesión caducada')
+      location.reload()
+    }
   }
   indicate()
 }
@@ -85,6 +93,7 @@ export async function init() {
   try {
     const result = await api()
     if (result.owner) {
+      ownerSpace = 'owner/' + result.localKey.slice(32, 48) + '/'
       key = await crypto.subtle.importKey(
         'raw',
         new TextEncoder().encode(result.localKey.slice(0, 32)),
@@ -109,7 +118,9 @@ export function load(m, remote = false) {
     let r = await read(m)
     if (session.owner && (remote || !r?.dirty)) {
       try {
-        r = await api(m)
+        const fresh = await api(m)
+        fresh.revision = r && !r.dirty && r.version === fresh.version ? r.revision : fresh.version
+        r = fresh
         await persist(m, r)
         pending.delete(m)
         conflicts.delete(m)
@@ -119,6 +130,7 @@ export function load(m, remote = false) {
         status('Sin conexión · Copia local')
       }
     }
+    revisions.set(m, r?.revision ?? null)
     return r?.data ?? []
   })
 }
@@ -128,13 +140,31 @@ export function save(m, data) {
   return serial(async () => {
     status('Guardando…')
     const current = await read(m)
-    const r = { data: next, version: current?.version ?? null, dirty: session.owner }
+    if (revisions.has(m) && revisions.get(m) !== (current?.revision ?? null))
+      throw Error(
+        'Otra pestaña modificó estos datos. Copia tus cambios y vuelve a abrir la herramienta.',
+      )
+    const r = {
+      data: next,
+      version: current?.version ?? null,
+      dirty: session.owner,
+      revision: crypto.randomUUID(),
+    }
     await persist(m, r)
+    revisions.set(m, r.revision)
     if (m === 'config') {
       session.config = next
       await set('public', next)
     }
-    await sync(m, r)
+    if (m === 'rich' && session.owner) {
+      pending.add(m)
+      clearTimeout(noteTimer)
+      noteTimer = setTimeout(
+        () =>
+          serial(async () => sync(m, await read(m))).catch(() => status('Guardado local · Pendiente')),
+        800,
+      )
+    } else await sync(m, r)
     indicate()
   }).catch((e) => {
     status('Error de guardado')
@@ -171,8 +201,8 @@ export async function restore(file) {
   )
     return
   for (const [m, d] of Object.entries(b.data)) {
-    await load(m)
-    await save(m, d)
+    const before = await load(m)
+    if (JSON.stringify(before) !== JSON.stringify(d)) await save(m, d)
   }
   return true
 }

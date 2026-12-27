@@ -1,14 +1,15 @@
 {
   "name": "maylab-v2",
-  "version": "1.0.0",
-  "description": "",
+  "version": "2.0.0",
+  "description": "Mayner Labs · Herramientas de uso local y espacio privado en Netlify",
   "scripts": {
     "test": "node --test test.mjs tests/*.test.mjs",
     "dev": "node scripts/dev.mjs",
-    "build": "vite build && node scripts/sw.mjs"
+    "build": "vite build && node scripts/sw.mjs",
+    "test:browser": "node tests/browser.mjs"
   },
   "keywords": [],
-  "author": "",
+  "author": "Mayner Cervantes",
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",
@@ -22,7 +23,7 @@
     "mathjs": "^15.3.0",
     "papaparse": "^5.7.2",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "vite": "^7.3.8",
     "write-excel-file": "^4.1.23"

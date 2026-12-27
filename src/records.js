@@ -218,7 +218,10 @@ function calendar(root, events) {
       grid.append(cell)
       d.setDate(d.getDate() + 1)
     }
-    target.replaceChildren(grid)
+    target.replaceChildren(
+      grid,
+      grid.querySelector('p') ? sub('') : sub('Sin actividades en este periodo.'),
+    )
   }
   root.append(form({ date: start, view: select('Vista', views) }, 'Ver calendario', show), target)
   show({ date: today(), view: 'Mes' })
@@ -263,25 +266,26 @@ async function enable() {
   toast('Recordatorios activos en esta pestaña.')
 }
 const sent = new Set()
-setInterval(async () => {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return
-  const d = new Date(),
-    now = today(d) + 'T' + d.toTimeString().slice(0, 5)
-  for (const records of notifications.values())
-    for (const r of records) {
-      const k = r.id + now
-      if (!sent.has(k) && r.status !== 'Hecha' && now === r.date + 'T' + (r.time || '09:00')) {
-        sent.add(k)
-        try {
-          const sw = await navigator.serviceWorker?.getRegistration()
-          if (sw) await sw.showNotification('Mayner Labs', { body: r.name })
-          else new Notification('Mayner Labs', { body: r.name })
-        } catch {
-          toast(r.name)
+if (typeof window !== 'undefined')
+  setInterval(async () => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return
+    const d = new Date(),
+      now = today(d) + 'T' + d.toTimeString().slice(0, 5)
+    for (const records of notifications.values())
+      for (const r of records) {
+        const k = r.id + now
+        if (!sent.has(k) && r.status !== 'Hecha' && now === r.date + 'T' + (r.time || '09:00')) {
+          sent.add(k)
+          try {
+            const sw = await navigator.serviceWorker?.getRegistration()
+            if (sw) await sw.showNotification('Mayner Labs', { body: r.name })
+            else new Notification('Mayner Labs', { body: r.name })
+          } catch {
+            toast(r.name)
+          }
         }
       }
-    }
-}, 10000)
+  }, 10000)
 function practice(root, rows, quiz) {
   let pos = 0,
     score = 0
@@ -370,6 +374,9 @@ async function records(host, k, label, spec) {
       edit ? 'Guardar cambios' : 'Agregar',
       async (d) => {
         d.name = d.name.trim()
+        if (k === 'products')
+          check(!items.some((r) => r !== edit && r.name === d.name), 'Ese producto ya existe.')
+        if (d.cycle) d.anchor = when(d.date).getDate()
         if (k === 'grades') check(d.grade <= d.scale, 'La nota supera la escala.')
         if (k === 'schedule') check(d.start < d.end, 'Revisa el intervalo.')
         if ('amount' in d) {
@@ -496,6 +503,21 @@ async function records(host, k, label, spec) {
               (r.qty - sum(sales.filter((x) => x.name === r.name).map((x) => x.qty))),
           )
         const entry = el('article', 'entry', el('strong', '', r.name), sub(details.join(' · ')))
+        if (r.cycle)
+          entry.append(
+            btn('Avanzar al próximo vencimiento', () => {
+              const d = when(r.date),
+                anchor = r.anchor || d.getDate()
+              if (r.cycle === 'Semanal') d.setDate(d.getDate() + 7)
+              else {
+                d.setDate(1)
+                d.setMonth(d.getMonth() + (r.cycle === 'Anual' ? 12 : 1))
+                const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+                d.setDate(Math.min(anchor, last))
+              }
+              return change(r, { date: today(d), anchor })
+            }),
+          )
         if (r.subtasks)
           r.subtasks.split('\n').forEach((text, i, list) => {
             const c = el('input')
@@ -639,17 +661,21 @@ add(
               display(-balance(visible.filter((r) => r.cents < 0))),
           ),
         )
-        const months = [...new Set(visible.map((r) => r.date.slice(0, 7)))].sort()
+        const totals = new Map()
+        for (const item of visible) {
+          const month = item.date.slice(0, 7)
+          totals.set(month, (totals.get(month) || 0) + item.cents)
+        }
+        const months = [...totals.keys()].sort(),
+          max = months.reduce((prev, m) => Math.max(prev, Math.abs(totals.get(m))), 1)
         for (const m of months) {
-          const rs = visible.filter((r) => r.date.startsWith(m) && r.date.slice(0, 7) === m)
-          const bar = el('progress')
-          bar.max = Math.max(
-            1,
-            ...months.map((t) => Math.abs(balance(visible.filter((x) => x.date.slice(0, 7) === t)))),
-          )
-          bar.value = Math.abs(balance(rs))
+          const total = totals.get(m),
+            bar = el('progress')
+          bar.max = max
+          bar.value = Math.abs(total)
+          bar.style.accentColor = total < 0 ? '#e45568' : '#008e77'
           const b = btn(
-            (m || 'Anterior') + ' · ' + display(balance(rs)),
+            (m || 'Anterior') + ' · ' + display(total),
             () => {
               filter.from = m ? m + '-01' : ''
               filter.to = m ? today(new Date(+m.slice(0, 4), +m.slice(5), 0)) : ''
@@ -689,7 +715,7 @@ add(
       }
       const f = form(
         {
-          name: input('Concepto'),
+          name: { ...input('Concepto'), maxLength: 120 },
           amount: price('Importe en ' + currency),
           kind: select('Tipo', ['Gasto', 'Ingreso']),
           category: { ...input('Categoría', 'General'), maxLength: 120 },
@@ -716,7 +742,13 @@ add(
             }
           : {},
       )
+      const categories = el('datalist')
+      categories.id = 'categories'
+      for (const label of new Set(items.map((r) => r.category)))
+        categories.append(new Option(label, label))
+      f.elements.namedItem('category').setAttribute('list', 'categories')
       host.replaceChildren(
+        categories,
         heading('Balance disponible · ' + display(balance(items))),
         form(
           { currency: select('Moneda (saldos separados)', currencies, currency) },
@@ -729,6 +761,7 @@ add(
           },
         ),
         f,
+        edit ? btn('Cancelar edición', () => paint()) : null,
         heading('Historial de movimientos'),
         form(
           {
@@ -745,6 +778,8 @@ add(
         ),
         history,
       )
+      host.querySelector('input[name=category]:not([list])').setAttribute('list', 'categories')
+      if (edit) f.elements[0].focus()
       list()
     }
     paint()
@@ -752,3 +787,25 @@ add(
   'finanzas presupuesto dinero panel financiero',
   'Wallet',
 )
+
+export async function personalSummary(host) {
+  const tasks = live(await load('tasks')),
+    habits = live(await load('habits'))
+  const done = tasks.filter((x) => x.status === 'Hecha').length
+  const late = tasks.filter((x) => x.date && x.date < today() && x.status !== 'Hecha').length
+  const active = habits.filter((x) => x.dates?.split(',').includes(today())).length
+  const progress = el('progress')
+  progress.max = tasks.length || 1
+  progress.value = done
+  progress.setAttribute('aria-label', 'Tareas completadas')
+  host.replaceChildren(
+    el(
+      'div',
+      'entry',
+      heading('Mi resumen'),
+      sub(done + ' de ' + tasks.length + ' tareas completadas · ' + late + ' vencidas'),
+      progress,
+      sub('Hábitos de hoy: ' + active + ' de ' + habits.length),
+    ),
+  )
+}

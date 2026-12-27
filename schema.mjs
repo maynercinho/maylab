@@ -43,6 +43,82 @@ export const blankConfig = () => ({
   order: [],
 })
 const string = (s, n) => typeof s === 'string' && s.length <= n
+const dated = [
+  'exams',
+  'deliveries',
+  'study',
+  'daily',
+  'weekly',
+  'events',
+  'reminders',
+  'payments',
+  'attendance',
+  'recurring',
+  'subscriptions',
+  'sales',
+  'debts',
+  'loans',
+  'receivable',
+]
+const financial = [
+  'budget',
+  'saving',
+  'debts',
+  'loans',
+  'receivable',
+  'payments',
+  'recurring',
+  'subscriptions',
+  'products',
+  'sales',
+  'money',
+]
+const isDate = (v) =>
+  typeof v === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  Number.isFinite(Date.parse(v)) &&
+  new Date(v).toISOString().slice(0, 10) === v
+function validRow(k, r) {
+  if (k === 'prefs')
+    return r.id === 'currency' && typeof r.currency === 'string' && /^[A-Z]{3}$/.test(r.currency)
+  if (!string(r.name, 120) || !r.name.trim()) return false
+  if (dated.includes(k) && !isDate(r.date)) return false
+  if ('date' in r && r.date !== '' && !isDate(r.date)) return false
+  if (financial.includes(k) && (!Number.isSafeInteger(r.cents) || (r.cents < 0 && k !== 'money')))
+    return false
+  if (k === 'money')
+    return (
+      string(r.category, 120) &&
+      string(r.date, 10) &&
+      string(r.currency, 3) &&
+      /^[A-Z]{3}$/.test(r.currency)
+    )
+  if (k === 'grades')
+    return (
+      Number.isFinite(r.grade) &&
+      r.grade >= 0 &&
+      Number.isFinite(r.scale) &&
+      r.scale > 0 &&
+      r.grade <= r.scale
+    )
+  if (k === 'tasks')
+    return (
+      ['Pendiente', 'En curso', 'Hecha'].includes(r.status) &&
+      (!r.subtasks || string(r.subtasks, 500000))
+    )
+  if (k === 'rich') return string(r.text, 500000) && ['quick', 'rich'].includes(r.name)
+  if (k === 'habits') return !r.dates || string(r.dates, 500000)
+  if (k === 'cards' || k === 'quiz') return string(r.answer, 500000)
+  if (k === 'saving') return Number.isSafeInteger(r.savedCents) && r.savedCents >= 0
+  if (k === 'schedule') return string(r.start, 5) && string(r.end, 5) && r.start < r.end
+  if (k === 'products' || k === 'sales')
+    return (
+      Number.isSafeInteger(r.qty) &&
+      r.qty >= (k === 'products' ? 0 : 1) &&
+      Number.isSafeInteger(r.qty * r.cents)
+    )
+  return true
+}
 export function valid(k, data) {
   if (!modules.includes(k) || !data) return false
   if (k === 'config')
@@ -58,6 +134,7 @@ export function valid(k, data) {
     )
   return (
     Array.isArray(data) &&
+    new Set(data.map((r) => r?.id)).size === data.length &&
     data.every(
       (r) =>
         r &&
@@ -69,9 +146,7 @@ export function valid(k, data) {
             !['constructor', 'prototype'].includes(key) &&
             (string(v, 500000) || typeof v === 'boolean' || Number.isFinite(v)),
         ) &&
-        (!('cents' in r) || Number.isSafeInteger(r.cents)) &&
-        (k !== 'money' ||
-          (Number.isSafeInteger(r.cents) && string(r.date, 10) && string(r.category, 120))),
+        validRow(k, r),
     )
   )
 }

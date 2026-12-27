@@ -86,7 +86,7 @@ export async function buildPdf(id, d) {
           dst.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height })
         }
       } finally {
-        await doc.destroy()
+        await doc.loadingTask.destroy()
       }
       continue
     }

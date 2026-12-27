@@ -93,7 +93,12 @@ calc(
 )
 add(11, 'clock', 'Reloj mundial', 'Elige una ciudad para ver su hora junto a la local.', (host) => {
   const out = div(),
-    selected = new Set(['America/Guayaquil', 'Europe/Madrid', 'Asia/Tokyo'])
+    selected = new Set([
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      'America/Guayaquil',
+      'Europe/Madrid',
+      'Asia/Tokyo',
+    ])
   const draw = () =>
     out.replaceChildren(...[...selected].map((z) => el('div', 'entry', z, inZone(Date.now(), z))))
   host.append(
@@ -248,7 +253,7 @@ for (const [id, title] of [
             duration: 1400,
             easing: 'ease-out',
           })
-        return div(c, heading('A la derecha · ' + names[w]))
+        return div(el('div', 'wheel', c), heading('A la derecha · ' + names[w]))
       }
       check(d.n <= l, 'Más equipos que personas.')
       for (let i = l - 1; i > 0; i--) {

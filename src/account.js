@@ -40,6 +40,9 @@ export function space(host) {
         btn('Administración', () => (location.hash = 'admin'), 'primary'),
         btn('Cerrar sesión', async () => {
           await api('', { logout: true })
+          try {
+            localStorage.setItem('maylab-session', crypto.randomUUID())
+          } catch {}
           location.reload()
         }),
       ),
@@ -55,6 +58,9 @@ export function space(host) {
         'Acceder como propietario',
         async (d) => {
           await api('', d)
+          try {
+            localStorage.setItem('maylab-session', crypto.randomUUID())
+          } catch {}
           location.reload()
         },
       ),
@@ -83,6 +89,9 @@ export function space(host) {
         btn('Usar la nube', async () => {
           if (confirm('¿Descartar la versión local de ' + m + '?')) {
             await load(m, true)
+            try {
+              localStorage.setItem('maylab-session', crypto.randomUUID())
+            } catch {}
             location.reload()
           }
         }),

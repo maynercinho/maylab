@@ -25,14 +25,11 @@ import {
   Monitor,
   ChevronRight,
   ArrowRight,
-  ArrowUpRight,
+  Zap,
   Sparkles,
   Timer,
   UserRound,
-  Star,
-  Settings2,
   FilePlus2,
-  Menu,
   ArrowLeft,
   Megaphone,
 } from 'lucide'
@@ -40,7 +37,7 @@ import { $, tools, el, div, sub, btn, row, heading, toast, cleanup, share } from
 import { session, init, api } from './store.js'
 import './calcs.js'
 import './convert.js'
-import './records.js'
+import { personalSummary } from './records.js'
 import './daily.js'
 import './text.js'
 import './media.js'
@@ -197,9 +194,22 @@ function brand() {
   return link('home', 'brand', img, el('span', '', 'Mayner ', el('b', '', 'Labs')))
 }
 const byIds = (ids) => ids.map((id) => available.find((t) => t.id === id)).filter(Boolean)
+const alsoIn = {
+  0: ['pomodoro', 'word-count', 'reading'],
+  1: ['percent'],
+  2: ['events', 'countdown'],
+  3: ['percent', 'average'],
+  4: ['images-pdf', 'quote', 'receipt', 'proforma', 'cover'],
+  5: ['favicon'],
+  6: ['apa', 'quick', 'rich'],
+  9: ['receivable'],
+  10: ['schedule', 'exams', 'deliveries', 'reminders', 'daily', 'weekly', 'countdown'],
+  11: ['events'],
+}
+const inside = (t, i) => t.cat === i || alsoIn[i]?.includes(t.id)
 const ordered = () =>
   [...new Set([...session.config.order.map(Number), ...categories.keys()])].filter(
-    (i) => categories[i] && available.some((t) => t.cat === i),
+    (i) => categories[i] && available.some((t) => inside(t, i)),
   )
 function navigation() {
   const list = el(
@@ -263,7 +273,7 @@ function categoryGrid() {
         badge(i),
         div(
           el('strong', '', categories[i]),
-          sub(available.filter((t) => t.cat === i).length + ' herramientas'),
+          sub(available.filter((t) => inside(t, i)).length + ' herramientas'),
         ),
         icon(ChevronRight, 17),
       ),
@@ -302,6 +312,30 @@ function home() {
   const featured = byIds(session.config.featured)
   if (featured.length) main.append(section('Herramientas destacadas', Sparkles, 'all', cards(featured)))
   main.append(section('Categorías', LayoutGrid, null, categoryGrid()))
+  const summary = div()
+  const toggle = btn('Ver mi resumen', async () => {
+    if (summary.children.length) {
+      summary.replaceChildren()
+      toggle.textContent = 'Ver mi resumen'
+      return
+    }
+    await personalSummary(summary)
+    toggle.textContent = 'Ocultar resumen'
+  })
+  main.append(
+    section(
+      'Accesos rápidos',
+      Zap,
+      null,
+      row(
+        ...byIds(['tasks', 'quick', 'qr', 'events', 'currency']).map((t) =>
+          link(t.id, 'btn', icon(icons[t.cat], 17), t.name),
+        ),
+        toggle,
+      ),
+      summary,
+    ),
+  )
   for (const [id, label, i, ids] of [
     ['favorites', 'Favoritos', Heart, fav],
     ['recent', 'Recientes', Clock3, recent],
@@ -353,7 +387,7 @@ async function render() {
             ? byIds(fav)
             : id === 'recent'
               ? byIds(recent)
-              : available.filter((t) => t.cat === cat)
+              : available.filter((t) => inside(t, cat))
     const title = menu.find((x) => x[0] === id)?.[1] || categories[cat] || 'Categoría'
     main.append(
       el('h1', '', title),
@@ -391,7 +425,7 @@ async function render() {
   )
   try {
     if (tool) {
-      if (current !== id) api('', { action: 'open', id }).catch(() => {})
+      if (current !== id && navigator.onLine) api('', { action: 'open', id }).catch(() => {})
       current = id
       recent.splice(0, recent.length, ...[id, ...recent.filter((x) => x !== id)].slice(0, 30))
       storage.set('recent', recent)
@@ -488,14 +522,20 @@ $('#actions').append(
 theme(storage.get('theme', 'auto'))
 $('#actions').append(link('space', 'avatar', icon(UserRound, 19)))
 $('.avatar').setAttribute('aria-label', 'Mi espacio')
+window.addEventListener('storage', (e) => {
+  if (e.key === 'maylab-session') location.reload()
+})
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && session.owner) location.reload()
+})
+main.append(sub('Cargando herramientas…'))
+await init()
 window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0)
   current = null
   render()
   main.focus({ preventScroll: true })
 })
-main.append(sub('Cargando herramientas…'))
-await init()
 render()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker

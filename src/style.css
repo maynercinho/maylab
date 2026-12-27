@@ -918,3 +918,20 @@ progress {
 .entry p {
   max-width: 100%;
 }
+.wheel {
+  display: grid;
+  justify-items: center;
+  overflow: clip;
+}
+@media (max-width: 650px) {
+  .calendar {
+    grid-template-columns: 1fr !important;
+  }
+  .calendar .day:not(:has(p)) {
+    display: none;
+  }
+  .calendar .day:only-child,
+  .calendar .day.answer {
+    display: block;
+  }
+}
