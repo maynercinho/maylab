@@ -1,24 +1,44 @@
-# Mayner Labs
+# Mayner Labs 2.0
 
-Biblioteca de prompts en español con un espacio privado para notas, movimientos en USD y tareas. Un solo propietario. Los visitantes pueden buscar y copiar las publicaciones. Guardar un prompt almacena texto, sin ejecutarlo ni modificar la aplicación.
+Herramientas inteligentes para tu día a día. Proyecto de Mayner Cervantes en [maylabs.netlify.app](https://maylabs.netlify.app/).
 
-## Activación en Netlify
+## Desarrollo y validación
 
-1. Desde Netlify, selecciona **Add new project → Import an existing project → GitHub** y elige **maynercinho/maylab** con rama **main**. Si ya conectaste este repositorio, abre su proyecto.
-2. Mantén la base vacía. El archivo netlify.toml configura Node 22, comando npm test, carpeta public y funciones en functions.
-3. En **Environment variables** añade **MAYLAB_KEY**. Genera una contraseña aleatoria exclusiva de al menos 20 caracteres y guárdala en tu gestor. Configúrala para las funciones de producción. Evita compartirla o ponerla en GitHub. Las vistas previas no necesitan acceso a los datos.
-4. Despliega el proyecto o vuelve a desplegar después de cambiar la clave. Usa la URL HTTPS de producción. No arrastres solo la carpeta public a Netlify, ya que necesitas instalar las dependencias y desplegar la función.
+Usa Node 22.13 o posterior de la rama 22, o Node 24. Desde la raíz del repositorio:
 
-## Uso desde el teléfono
+```sh
+npm ci
+npm run dev
+```
 
-Entra con la clave y pulsa **Nuevo prompt**. Escribe o pega el texto, o carga un archivo TXT o Markdown de hasta 200 000 caracteres. Escribe el título y la categoría. Deja desmarcada la opción de publicación para que sea privado. Pulsa **Guardar prompt** y espera la confirmación. Puedes editar, retirar publicaciones, copiar y eliminar. Recarga la página para ver cambios de otros dispositivos.
+El servidor local de Vite conecta la misma API a un almacén de pruebas en `.netlify/local-blobs`. No usa los datos de Netlify. El modo visitante funciona sin clave. Para probar el propietario, inyecta una variable de proceso `MAYLAB_KEY` de desarrollo con al menos 20 caracteres. No copies la clave de producción.
 
-La sesión dura 12 horas. Cierra sesión en dispositivos compartidos. Para recuperar el acceso, cambia MAYLAB_KEY en Netlify y vuelve a desplegar el mismo proyecto. Las sesiones anteriores dejarán de ser válidas.
+```sh
+npm test
+npm run build
+npm run test:browser
+```
 
-## Almacenamiento
+La última prueba requiere Chromium instalado en `/usr/bin/chromium` o la variable `CHROMIUM` apuntando al ejecutable. Sirve el resultado real de `dist` con la política CSP de Netlify, un almacén temporal y una sesión de prueba aislada. Las divisas necesitan acceso a Frankfurter al menos una vez. Consulta [IMPLEMENTACION.md](IMPLEMENTACION.md) para el alcance y las limitaciones.
 
-Netlify Blobs crea automáticamente el espacio privado maylab-v1 del sitio durante la primera escritura. Sin SQL ni claves de Supabase. La versión inicial permite hasta 4 MB de datos combinados por espacio. Hay límites y posibles cargos del plan de Netlify. Conserva el mismo proyecto para mantener los datos. Descarga periódicamente una copia JSON privada. No subas esa copia a GitHub. Esta versión no importa automáticamente registros locales de la versión anterior.
+## Estructura
 
-## Pruebas
+- `src/main.js` monta el panel, la búsqueda y la navegación por fragmentos. Cada URL termina en un identificador estable, por ejemplo `/#needed`.
+- `src/ui.js` ofrece el registro de herramientas, campos y salida. Los módulos llaman a `add` para las vistas y a `calc` para los formularios de cálculo.
+- `src/records.js` organiza registros, calendario, finanzas y productividad. `src/store.js` separa IndexedDB de visitantes y propietario. `schema.mjs` comparte validaciones con el servidor.
+- `functions/lab.mjs` conecta `service.mjs` a Netlify Blobs con consistencia fuerte. No hay base SQL ni cuentas de terceros.
+- `scripts/sw.mjs` genera el Service Worker al compilar. Solo incluye archivos estáticos del paquete. La aplicación ofrece activar la nueva versión cuando está lista. Las bibliotecas pesadas se ejecutan bajo demanda.
 
-Con Node 22 o superior, ejecuta `npm ci` y `npm test`. Se usa el servidor local de Netlify Blobs con datos temporales.
+## Privacidad y copias
+
+Las herramientas públicas se usan sin registro. Los registros de visitantes persisten en el perfil del navegador, incluso tras cerrar la pestaña. En dispositivos compartidos utiliza un perfil independiente. Favoritos y recientes se guardan en ese perfil. La apertura de herramientas se contabiliza por identificador, sin enviar sus entradas ni resultados. El buzón transmite los mensajes enviados expresamente. El dictado puede requerir un servicio del navegador. El conversor de divisas consulta tasas públicas sin mandar el importe.
+
+El acceso de propietario en **Mi espacio** emplea la clave ya configurada en Netlify y una cookie de sesión de 12 horas. Los registros se guardan por módulo bajo `v2/owner/` en `maylab-v1`, con escrituras condicionales por ETag. El registro original `workspace` queda intacto. Al leer por primera vez notas, tareas y dinero se adaptan los datos anteriores. Una lista nueva vacía también prevalece sobre el original. Los prompts antiguos solo se incluyen en la descarga privada del propietario.
+
+El navegador cifra la copia privada local con AES-GCM usando material de clave entregado exclusivamente durante una sesión autenticada. Con una sesión abierta se conservan cambios aunque falle la conexión. Una recarga sin red abre el modo visitante. Para recuperar el espacio privado se necesita conexión y sesión válida. Cambiar la clave puede impedir recuperar cambios locales aún no sincronizados. Revisa el indicador y descarga una copia antes de cambiar de dispositivo o clave.
+
+En **Mi espacio**, descarga el JSON privado antes de restaurar. La restauración acepta copias v2 del mismo modo y reemplaza los módulos incluidos, uno por uno. No reescribe el histórico v1, las estadísticas ni el buzón. Los conflictos conservan la versión local para descargar antes de elegir la remota. Guarda las copias fuera de Git y de dispositivos compartidos.
+
+## Publicación
+
+La rama de producción es `main`. El sitio Netlify existente debe mantener su conexión a GitHub, dominio, variable de funciones `MAYLAB_KEY` y almacén. `netlify.toml` ejecuta las pruebas y la compilación y publica `dist`. No se necesita SQL ni cambio de dominio. Los límites y cobros del plan de Netlify se consultan en el propio proveedor. Las peticiones de escritura se validan con un máximo técnico de 4 MB por módulo.
