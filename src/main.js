@@ -43,6 +43,7 @@ import './convert.js'
 import './records.js'
 import './daily.js'
 import './text.js'
+import './media.js'
 import { space, admin, report } from './account.js'
 const categories = [
   'Estudios',
