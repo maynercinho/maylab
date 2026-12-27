@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mayner Labs · Herramientas para tu día a día</title>
+    <meta
+      name="description"
+      content="Calcula, organiza, convierte y edita archivos gratis desde tu navegador."
+    />
+    <meta name="theme-color" content="#6346ee" />
+    <link rel="icon" href="/logo.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Saltar al contenido</a>
+    <aside></aside>
+    <header>
+      <div class="bar">
+        <div id="menu"></div>
+        <div id="search">
+          <input
+            aria-label="Buscar herramientas"
+            placeholder="Buscar herramientas..."
+            type="search"
+            autocomplete="off"
+          /><kbd>Ctrl K</kbd>
+          <div id="results" hidden></div>
+        </div>
+        <div id="actions"></div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"></main>
+    <footer>
+      <span>Mayner Labs · Mayner Cervantes</span><a href="#space" id="status">Modo local</a
+      ><a href="#report">Enviar opinión</a>
+    </footer>
+    <nav id="bottom"></nav>
+    <div id="toast" role="status" hidden></div>
+    <dialog>
+      <div id="popup"></div>
+      <form method="dialog"><button class="btn">Cerrar</button></form>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
